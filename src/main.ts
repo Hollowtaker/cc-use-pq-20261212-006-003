@@ -10,6 +10,7 @@ import { comparePallets, diagnostics, inspectRow } from "./desk/physical.js";
 import { accountInvoices, coverageWindows } from "./claims/settlement.js";
 import { detachedProof, originChanges, proveReference } from "./handoff/audit.js";
 import { chronology, depotActivity } from "./desk/chronology.js";
+import { reaudit } from "./claims/reaudit.js";
 import { sign, verify } from "./handoff/certificate.js";
 
 export async function readBounded(path: string, cap: number) {
@@ -85,6 +86,7 @@ const HELP = [
   "proof RECEIPT INDEX ORIGINAL FILE...",
   "detached RECEIPT INDEX ORIGINAL",
   "changes RECEIPT FILE...",
+  "reaudit DAY NOTICES RECEIPT... -- FILE...",
   "claim OWNER SERIAL TICKET DAY FILE...",
   "review OWNER DAY LIMIT FILE...",
   "stock OWNER DEPOT DAY LIMIT FILE...",
@@ -133,6 +135,19 @@ export async function command(args: string[]) {
   }
   if (verb === "changes") {
     return originChanges((await materials(fields.slice(1))).reg, await json(required(fields[0])));
+  }
+  if (verb === "reaudit") {
+    const cut = fields.indexOf("--");
+    if (cut < 3 || cut === fields.length - 1 || fields.indexOf("--", cut + 1) !== -1) {
+      throw new RangeError("reaudit DAY NOTICES RECEIPT... -- FILE...");
+    }
+    const day = positive(fields[0], 100_000);
+    const notices = await json(required(fields[1]));
+    const receipts = [];
+    for (const path of fields.slice(2, cut)) {
+      receipts.push(await json(required(path)));
+    }
+    return reaudit((await materials(fields.slice(cut + 1))).reg, notices, receipts, day);
   }
   if (verb === "chronology" || verb === "activity") {
     const { reg } = await materials(fields.slice(5));
